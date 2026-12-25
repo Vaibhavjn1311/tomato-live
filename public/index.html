@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomato Live — Dispatch & Tracking Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">🍅</div>
+      <div>
+        <div class="brand-title-row">
+          <h1>Tomato Live</h1>
+          <span class="portal-badge" id="portalBadge">Guest</span>
+        </div>
+        <p class="subtitle" id="portalSubtitle">Real-time Order Dispatch & Tracking Studio</p>
+      </div>
+    </div>
+
+    <div class="metrics-bar" id="metricsBar" data-roles="admin">
+      <div class="metric"><span class="m-label">Online Riders</span><span class="m-val" id="mOnlineRiders">0</span></div>
+      <div class="metric"><span class="m-label">Pending Jobs</span><span class="m-val" id="mPendingJobs">0</span></div>
+      <div class="metric"><span class="m-label">Offers Created</span><span class="m-val" id="mOffersCreated">0</span></div>
+      <div class="metric"><span class="m-label">SSE Streams</span><span class="m-val" id="mSse">0</span></div>
+      <div class="metric"><span class="m-label">Surge Zones</span><span class="m-val" id="mSurgeZones">0</span></div>
+    </div>
+
+    <div class="topbar-actions">
+      <span class="status-pill" id="serverStatus"><span class="dot"></span>Connecting…</span>
+      <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost">API /docs</a>
+    </div>
+  </header>
+
+  <section class="auth-bar">
+    <div class="auth-bar-left">
+      <span class="section-tag">ACTIVE ROLE</span>
+      <div class="role-pills">
+        <button class="role-btn" data-email="alice@example.com" data-role="customer">Customer (Alice)</button>
+        <button class="role-btn" data-email="spice@example.com" data-role="restaurant">Restaurant (Spice)</button>
+        <button class="role-btn" data-email="rider1@example.com" data-role="rider">Rider 1 (Ravi)</button>
+        <button class="role-btn" data-email="rider2@example.com" data-role="rider">Rider 2 (Priya)</button>
+        <button class="role-btn" data-email="admin@example.com" data-role="admin">Admin</button>
+      </div>
+    </div>
+    <div class="auth-bar-right">
+      <span class="auth-identity" id="authIdentity">Not signed in</span>
+      <button class="btn btn-ghost btn-sm" id="toggleAuthModalBtn">Custom Login / Register</button>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <!-- Left: Interactive City Radar Map -->
+    <section class="panel map-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Bengaluru Live Dispatch Map</h2>
+          <p class="panel-hint" id="mapHint">Click anywhere on the map while signed in as a rider to ping GPS location.</p>
+        </div>
+        <div class="map-legend">
+          <span><i class="leg leg-rest"></i>Restaurant</span>
+          <span><i class="leg leg-rider-on"></i>Rider Online</span>
+          <span><i class="leg leg-rider-off"></i>Offline (&gt;60s)</span>
+          <span><i class="leg leg-drop"></i>Dropoff</span>
+        </div>
+      </div>
+
+      <div class="map-wrap">
+        <svg id="cityMap" viewBox="0 0 800 540" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live dispatch city map">
+          <defs>
+            <pattern id="gridPattern" width="80" height="67.5" patternUnits="userSpaceOnUse">
+              <path d="M 80 0 L 0 0 0 67.5" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="1" />
+            </pattern>
+            <radialGradient id="surgeGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(249,115,22,0.40)" />
+              <stop offset="100%" stop-color="rgba(249,115,22,0)" />
+            </radialGradient>
+            <filter id="glowGreen" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <rect width="800" height="540" fill="#0f172a" />
+          <rect width="800" height="540" fill="url(#gridPattern)" />
+          <g id="mapRoads"></g>
+          <g id="mapSurge"></g>
+          <g id="mapRoutes"></g>
+          <g id="mapRestaurants"></g>
+          <g id="mapDropoffs"></g>
+          <g id="mapRiders"></g>
+        </svg>
+
+        <div class="map-overlay-card" id="trackingHud" hidden>
+          <div class="hud-top">
+            <span class="hud-badge">LIVE SSE TRACKING</span>
+            <button class="icon-btn" id="closeTrackingBtn" title="Stop tracking">✕</button>
+          </div>
+          <div class="hud-order" id="hudOrderId">—</div>
+          <div class="hud-grid">
+            <div><span class="hud-label">Status</span><strong id="hudStatus">—</strong></div>
+            <div><span class="hud-label">ETA</span><strong id="hudEta">—</strong></div>
+            <div><span class="hud-label">Rider</span><strong id="hudRider">—</strong></div>
+          </div>
+          <div class="hud-log" id="hudLog"></div>
+        </div>
+      </div>
+
+      <div class="console-panel" id="consolePanel" data-roles="admin">
+        <div class="console-header">
+          <span>Activity & API Log</span>
+          <button class="btn btn-ghost btn-xs" id="clearLogBtn">Clear</button>
+        </div>
+        <div class="console-body" id="apiLog"></div>
+      </div>
+    </section>
+
+    <!-- Right: Tabbed Control Panel -->
+    <section class="panel control-panel">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="orders" id="tabBtnOrders" role="tab">Orders & Pay</button>
+        <button class="tab" data-tab="dispatch" id="tabBtnDispatch" data-roles="rider,admin" role="tab">Rider & Dispatch</button>
+        <button class="tab" data-tab="support" id="tabBtnSupport" data-roles="customer,admin" role="tab">AI Support</button>
+      </div>
+
+      <!-- TAB 1: ORDERS & PAYMENTS -->
+      <div class="tab-pane active" id="tab-orders">
+        <div class="card" id="createOrderCard" data-roles="customer,admin">
+          <div class="card-title-row">
+            <h3>Create Order</h3>
+            <span class="badge badge-muted">Idempotent</span>
+          </div>
+          <form id="createOrderForm" class="form-grid">
+            <label class="field">
+              <span>Restaurant</span>
+              <select id="orderRestaurant"></select>
+            </label>
+            <label class="field">
+              <span>Dropoff Preset</span>
+              <select id="orderDropoffPreset">
+                <option value="12.985,77.605,Indiranagar">Indiranagar (NE)</option>
+                <option value="12.960,77.610,Koramangala">Koramangala (SE)</option>
+                <option value="12.978,77.580,MG Road West">MG Road West (NW)</option>
+                <option value="12.955,77.575,Jayanagar">Jayanagar (SW)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Item</span>
+              <input id="orderItemName" type="text" value="Veg Biryani" required />
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>Qty</span>
+                <input id="orderItemQty" type="number" min="1" max="20" value="2" required />
+              </label>
+              <label class="field">
+                <span>Price (₹)</span>
+                <input id="orderItemPrice" type="number" min="1" value="250" required />
+              </label>
+            </div>
+            <label class="field">
+              <span>Idempotency-Key</span>
+              <div class="inline-input">
+                <input id="orderIdemKey" type="text" required />
+                <button type="button" class="btn btn-ghost btn-sm" id="newIdemKeyBtn" title="Generate new key">New</button>
+              </div>
+            </label>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Place Order</button>
+              <span class="total-preview" id="orderTotalPreview">Total: ₹500</span>
+            </div>
+          </form>
+        </div>
+
+        <div class="card" id="ordersListCard">
+          <div class="card-title-row">
+            <h3 id="ordersCardTitle">Orders</h3>
+            <div class="inline-actions">
+              <button class="btn btn-ghost btn-xs" id="refreshOrdersBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="list" id="ordersList">
+            <div class="empty">Sign in with any role above to load orders.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: RIDER & DISPATCH -->
+      <div class="tab-pane" id="tab-dispatch" data-roles="rider,admin">
+        <div class="card" id="riderPresenceCard" data-roles="rider,admin">
+          <div class="card-title-row">
+            <h3 id="riderPresenceTitle">Rider Presence & GPS</h3>
+            <span class="badge badge-info">60s Offline TTL</span>
+          </div>
+          <div class="rider-controls" id="riderControlsRow" data-roles="rider">
+            <div class="inline-actions">
+              <button class="btn btn-primary btn-sm" id="pingRiderBtn">Ping Location Now</button>
+              <button class="btn btn-ghost btn-sm" id="toggleAutoPingBtn">Start Auto-Ping (5s)</button>
+              <button class="btn btn-ghost btn-sm" id="nudgeRiderBtn">Move Slightly</button>
+            </div>
+            <p class="helper-text" id="riderControlInfo">Click anywhere on the map or use the buttons above to stream live GPS pings.</p>
+          </div>
+          <div class="rider-grid" id="riderCards"></div>
+        </div>
+
+        <div class="card" id="offersCard" data-roles="rider,admin">
+          <div class="card-title-row">
+            <h3 id="offersCardTitle">Active Dispatch Offers</h3>
+            <button class="btn btn-ghost btn-xs" id="refreshOffersBtn">Refresh Offers</button>
+          </div>
+          <div class="list" id="offersList">
+            <div class="empty">No active offers right now.</div>
+          </div>
+        </div>
+
+        <div class="card" id="workerSurgeCard" data-roles="admin">
+          <div class="card-title-row">
+            <h3>Worker & Surge Status</h3>
+            <button class="btn btn-ghost btn-xs" id="refreshDispatchBtn">Refresh</button>
+          </div>
+          <div id="dispatchStatsBox" class="stats-grid">
+            <div class="empty">Admin role required for worker metrics.</div>
+          </div>
+          <div id="surgeList" class="surge-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: AI SUPPORT -->
+      <div class="tab-pane" id="tab-support" data-roles="customer,admin">
+        <div class="card">
+          <div class="card-title-row">
+            <h3>Grounded AI Support (Gemini)</h3>
+            <span class="badge badge-muted" id="aiStatusBadge">Checking…</span>
+          </div>
+          <form id="supportForm" class="form-grid">
+            <label class="field">
+              <span>Order</span>
+              <select id="supportOrderId"></select>
+            </label>
+            <label class="field">
+              <span>Question</span>
+              <textarea id="supportQuestion" rows="2" placeholder="Where is my order and why is it late?">Where is my order and why is it late?</textarea>
+            </label>
+            <div class="quick-prompts">
+              <button type="button" class="chip" data-q="Where is my order right now?">Where is my order?</button>
+              <button type="button" class="chip" data-q="Why is it late? Classify the delay reason for ops.">Why is it late?</button>
+              <button type="button" class="chip" data-q="Summarize the full timeline and payment state.">Order timeline</button>
+            </div>
+            <button type="submit" class="btn btn-primary">Ask AI Support</button>
+          </form>
+          <div id="supportAnswer" class="support-answer" hidden></div>
+        </div>
+
+        <div class="card" id="delaysCard" data-roles="admin">
+          <div class="card-title-row">
+            <h3>Ops Delay Classifications</h3>
+            <button class="btn btn-ghost btn-xs" id="refreshDelaysBtn">Refresh</button>
+          </div>
+          <div id="delaysList" class="list">
+            <div class="empty">No delay classifications recorded yet.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Custom Auth Modal -->
+  <div class="modal-backdrop" id="authModal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Login or Register</h3>
+        <button class="icon-btn" id="closeAuthModalBtn">✕</button>
+      </div>
+      <div class="tabs compact-tabs">
+        <button class="tab active" data-auth-mode="login">Login</button>
+        <button class="tab" data-auth-mode="register">Register</button>
+      </div>
+      <form id="authModalForm" class="form-grid">
+        <label class="field auth-reg-only" hidden>
+          <span>Name</span>
+          <input id="authName" type="text" placeholder="Your name" />
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input id="authEmail" type="email" required placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="authPassword" type="password" required value="password123" />
+        </label>
+        <label class="field auth-reg-only" hidden>
+          <span>Role</span>
+          <select id="authRole">
+            <option value="customer">customer</option>
+            <option value="restaurant">restaurant</option>
+            <option value="rider">rider</option>
+            <option value="admin">admin</option>
+          </select>
+        </label>
+        <div class="error-inline" id="authModalError" hidden></div>
+        <button type="submit" class="btn btn-primary" id="authModalSubmit">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Timeline Modal -->
+  <div class="modal-backdrop" id="timelineModal" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="timelineTitle">Order Timeline</h3>
+        <button class="icon-btn" id="closeTimelineModalBtn">✕</button>
+      </div>
+      <div id="timelineBody" class="timeline"></div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
