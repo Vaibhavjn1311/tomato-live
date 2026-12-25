@@ -406,7 +406,7 @@ Configurable via env vars: `BASE_URL`, `WEBHOOK_SECRET`, `NUM_RIDERS`, `NUM_ORDE
 | `WEBHOOK_TOLERANCE_SECONDS` | `300` | Replay protection timestamp window (±5 min) |
 | `ENABLE_EVAL_HOOKS` | `false` | Enables `POST /api/eval/actors` (`true` on eval deploy) |
 | `GEMINI_API_KEY` | *(unset)* | Required to enable `POST /api/support/ask` |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model used for tool-calling support |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for tool-calling support |
 | `RIDER_OFFLINE_TIMEOUT_MS` | `60000` | Silence duration before riders go offline |
 | `DISPATCH_RADIUS_KM` | `5.0` | Base nearest-rider search radius |
 | `DISPATCH_MAX_RADIUS_KM` | `12.0` | Maximum surge-expanded search radius |

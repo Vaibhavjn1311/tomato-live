@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type, type FunctionDeclaration } from '@google/genai';
 import type { AppConfig } from '../../config';
 import type { AppDatabase } from '../../db/database';
-import { Errors } from '../../errors';
+import { AppError, Errors } from '../../errors';
 import type { LocationStore } from '../geo/locationStore';
 import { executeSupportTool, type ToolExecutionResult } from './tools';
 
@@ -125,15 +125,25 @@ export class GeminiSupportService {
 
     const maxRounds = 6;
     for (let round = 0; round < maxRounds; round++) {
-      const response = await this.client.models.generateContent({
-        model: this.config.geminiModel,
-        contents: contents as never,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          temperature: 0,
-          tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
-        },
-      });
+      let response;
+      try {
+        response = await this.client.models.generateContent({
+          model: this.config.geminiModel,
+          contents: contents as never,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            temperature: 0,
+            tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+          },
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        throw new AppError(
+          502,
+          'AI_PROVIDER_ERROR',
+          `Gemini API call failed (${this.config.geminiModel}): ${message}`
+        );
+      }
 
       const functionCalls = response.functionCalls ?? [];
       if (functionCalls.length === 0) {

@@ -75,7 +75,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     webhookToleranceSeconds: envInt('WEBHOOK_TOLERANCE_SECONDS', 300),
     enableEvalHooks: envBool('ENABLE_EVAL_HOOKS', false),
     geminiApiKey: process.env.GEMINI_API_KEY || undefined,
-    geminiModel: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
+    geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite',
     riderOfflineTimeoutMs: envInt('RIDER_OFFLINE_TIMEOUT_MS', 60_000),
     riderLocationSweepMs: envInt('RIDER_LOCATION_SWEEP_MS', 5_000),
     dispatchRadiusKm: envFloat('DISPATCH_RADIUS_KM', 5.0),
