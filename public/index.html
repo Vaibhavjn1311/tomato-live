@@ -28,27 +28,13 @@
     </div>
 
     <div class="topbar-actions">
+      <span class="auth-identity" id="authIdentity">Not signed in</span>
+      <button class="btn btn-primary btn-sm" id="toggleAuthModalBtn">Login / Register</button>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn" hidden>Logout</button>
       <span class="status-pill" id="serverStatus"><span class="dot"></span>Connecting…</span>
-      <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost">API /docs</a>
+      <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">API /docs</a>
     </div>
   </header>
-
-  <section class="auth-bar">
-    <div class="auth-bar-left">
-      <span class="section-tag">ACTIVE ROLE</span>
-      <div class="role-pills">
-        <button class="role-btn" data-email="alice@example.com" data-role="customer">Customer (Alice)</button>
-        <button class="role-btn" data-email="spice@example.com" data-role="restaurant">Restaurant (Spice)</button>
-        <button class="role-btn" data-email="rider1@example.com" data-role="rider">Rider 1 (Ravi)</button>
-        <button class="role-btn" data-email="rider2@example.com" data-role="rider">Rider 2 (Priya)</button>
-        <button class="role-btn" data-email="admin@example.com" data-role="admin">Admin</button>
-      </div>
-    </div>
-    <div class="auth-bar-right">
-      <span class="auth-identity" id="authIdentity">Not signed in</span>
-      <button class="btn btn-ghost btn-sm" id="toggleAuthModalBtn">Custom Login / Register</button>
-    </div>
-  </section>
 
   <main class="workspace">
     <!-- Left: Interactive City Radar Map -->
@@ -180,7 +166,7 @@
             </div>
           </div>
           <div class="list" id="ordersList">
-            <div class="empty">Sign in with any role above to load orders.</div>
+            <div class="empty">Sign in via Login / Register to load orders.</div>
           </div>
         </div>
       </div>
@@ -275,22 +261,37 @@
         <button class="tab active" data-auth-mode="login">Login</button>
         <button class="tab" data-auth-mode="register">Register</button>
       </div>
-      <form id="authModalForm" class="form-grid">
+      <form id="authModalForm" class="form-grid" autocomplete="off">
         <label class="field auth-reg-only" hidden>
           <span>Name</span>
-          <input id="authName" type="text" placeholder="Your name" />
+          <input id="authName" type="text" autocomplete="off" />
         </label>
         <label class="field">
           <span>Email</span>
-          <input id="authEmail" type="email" required placeholder="you@example.com" />
+          <input id="authEmail" type="email" required autocomplete="off" />
         </label>
         <label class="field">
           <span>Password</span>
-          <input id="authPassword" type="password" required value="password123" />
+          <div class="password-wrap">
+            <input id="authPassword" type="password" required autocomplete="new-password" />
+            <button type="button" class="pw-toggle" id="togglePasswordBtn" aria-label="Show password" aria-pressed="false" title="Show password">
+              <svg class="eye-open" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="eye-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"></path>
+                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.77 21.77 0 0 1-2.16 3.19"></path>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
         </label>
         <label class="field auth-reg-only" hidden>
           <span>Role</span>
           <select id="authRole">
+            <option value="" selected disabled></option>
             <option value="customer">customer</option>
             <option value="restaurant">restaurant</option>
             <option value="rider">rider</option>

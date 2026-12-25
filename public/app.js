@@ -206,7 +206,7 @@ function applyRoleVisibility() {
 
   if (!role) {
     badge.textContent = 'Guest';
-    $('portalSubtitle').textContent = 'Sign in with a role above to open your portal';
+    $('portalSubtitle').textContent = 'Sign in using Login / Register to open your portal';
     $('tabBtnOrders').textContent = 'Orders';
     $('ordersCardTitle').textContent = 'Orders';
     $('mapHint').textContent = 'Sign in to view role-specific map data.';
@@ -232,15 +232,36 @@ function applyRoleVisibility() {
   }
 }
 
+function logout() {
+  stopTracking();
+  if (state.autoPingTimer) {
+    clearInterval(state.autoPingTimer);
+    state.autoPingTimer = null;
+    $('toggleAutoPingBtn').textContent = 'Start Auto-Ping (5s)';
+  }
+  state.token = null;
+  state.user = null;
+  state.orders = [];
+  state.offers = [];
+  $('supportAnswer').hidden = true;
+  updateAuthUI();
+  renderOrders();
+  renderOffers();
+  renderRiderCards();
+  renderMap();
+  toast('Signed out', 'info');
+}
+
 function updateAuthUI() {
-  document.querySelectorAll('.role-btn').forEach((btn) => {
-    btn.classList.toggle('active', state.user && btn.dataset.email === state.user.email);
-  });
   if (state.user) {
     const extra = state.user.rider_id ? ` · ${state.user.rider_id}` : state.user.restaurant_id ? ` · ${state.user.restaurant_id}` : '';
     $('authIdentity').textContent = `${state.user.role.toUpperCase()}: ${state.user.email}${extra}`;
+    $('toggleAuthModalBtn').textContent = 'Switch Account';
+    $('logoutBtn').hidden = false;
   } else {
     $('authIdentity').textContent = 'Not signed in';
+    $('toggleAuthModalBtn').textContent = 'Login / Register';
+    $('logoutBtn').hidden = true;
   }
   applyRoleVisibility();
 }
@@ -421,7 +442,7 @@ function statusBadgeClass(status) {
 function renderOrders() {
   const container = $('ordersList');
   if (!state.token) {
-    container.innerHTML = '<div class="empty">Sign in above to view orders.</div>';
+    container.innerHTML = '<div class="empty">Sign in via Login / Register to view orders.</div>';
     return;
   }
   if (state.orders.length === 0) {
@@ -744,9 +765,7 @@ async function pingCurrentRider(lat, lng) {
 }
 
 // ---------------- Event Listeners ----------------
-document.querySelectorAll('.role-btn').forEach((btn) => {
-  btn.addEventListener('click', () => loginAs(btn.dataset.email));
-});
+$('logoutBtn').addEventListener('click', logout);
 
 document.querySelectorAll('.tabs:not(.compact-tabs) .tab').forEach((tab) => {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
@@ -766,7 +785,7 @@ $('newIdemKeyBtn').addEventListener('click', () => { $('orderIdemKey').value = r
 $('createOrderForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!state.token) {
-    toast('Sign in as Customer (Alice) or Admin first', 'err');
+    toast('Sign in first using Login / Register', 'err');
     return;
   }
   const [latStr, lngStr, address] = $('orderDropoffPreset').value.split(',');
@@ -923,17 +942,49 @@ $('clearLogBtn').addEventListener('click', () => { $('apiLog').innerHTML = ''; }
 $('closeTimelineModalBtn').addEventListener('click', () => { $('timelineModal').hidden = true; });
 
 // Custom Auth Modal
-$('toggleAuthModalBtn').addEventListener('click', () => {
+function resetAuthForm() {
+  $('authModalForm').reset();
+  $('authName').value = '';
+  $('authEmail').value = '';
+  $('authPassword').value = '';
+  $('authRole').value = '';
+  $('authPassword').type = 'password';
+  const pwBtn = $('togglePasswordBtn');
+  pwBtn.setAttribute('aria-label', 'Show password');
+  pwBtn.setAttribute('aria-pressed', 'false');
+  pwBtn.title = 'Show password';
+  pwBtn.querySelector('.eye-open').hidden = false;
+  pwBtn.querySelector('.eye-off').hidden = true;
   $('authModalError').hidden = true;
+}
+
+$('togglePasswordBtn').addEventListener('click', () => {
+  const input = $('authPassword');
+  const pwBtn = $('togglePasswordBtn');
+  const showing = input.type === 'text';
+  input.type = showing ? 'password' : 'text';
+  pwBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+  pwBtn.setAttribute('aria-pressed', String(!showing));
+  pwBtn.title = showing ? 'Show password' : 'Hide password';
+  pwBtn.querySelector('.eye-open').hidden = !showing;
+  pwBtn.querySelector('.eye-off').hidden = showing;
+});
+
+$('toggleAuthModalBtn').addEventListener('click', () => {
+  resetAuthForm();
   $('authModal').hidden = false;
 });
-$('closeAuthModalBtn').addEventListener('click', () => { $('authModal').hidden = true; });
+$('closeAuthModalBtn').addEventListener('click', () => {
+  resetAuthForm();
+  $('authModal').hidden = true;
+});
 document.querySelectorAll('[data-auth-mode]').forEach((tab) => {
   tab.addEventListener('click', () => {
     state.authMode = tab.dataset.authMode;
     document.querySelectorAll('[data-auth-mode]').forEach((t) => t.classList.toggle('active', t === tab));
     document.querySelectorAll('.auth-reg-only').forEach((el) => { el.hidden = state.authMode !== 'register'; });
     $('authModalSubmit').textContent = state.authMode === 'register' ? 'Create Account' : 'Sign In';
+    resetAuthForm();
   });
 });
 $('authModalForm').addEventListener('submit', async (e) => {
@@ -943,20 +994,29 @@ $('authModalForm').addEventListener('submit', async (e) => {
   const password = $('authPassword').value;
   if (state.authMode === 'login') {
     const ok = await loginAs(email, password);
-    if (ok) $('authModal').hidden = true;
-    else {
+    if (ok) {
+      resetAuthForm();
+      $('authModal').hidden = true;
+    } else {
       $('authModalError').textContent = 'Invalid email or password.';
       $('authModalError').hidden = false;
     }
   } else {
+    const role = $('authRole').value;
+    if (!role) {
+      $('authModalError').textContent = 'Please select a role.';
+      $('authModalError').hidden = false;
+      return;
+    }
     const res = await api('POST', '/api/auth/register', {
       skipAuth: true,
-      body: { email, password, name: $('authName').value.trim() || email.split('@')[0], role: $('authRole').value },
+      body: { email, password, name: $('authName').value.trim() || email.split('@')[0], role },
     });
     if (res.ok) {
       state.token = res.data.token;
       state.user = res.data.user;
       updateAuthUI();
+      resetAuthForm();
       $('authModal').hidden = true;
       toast(`Registered as ${state.user.role}!`, 'ok');
       await refreshAll();
@@ -971,12 +1031,6 @@ $('authModalForm').addEventListener('submit', async (e) => {
 async function boot() {
   applyRoleVisibility();
   await refreshAll();
-  // Auto-sign in as Admin? Leave ready for 1-click OR auto-login as Alice for instant populated view
-  const loggedIn = await loginAs('alice@example.com');
-  if (!loggedIn) {
-    // Fallback cleanly if user changed Alice's password earlier
-    await loginAs('admin@example.com');
-  }
   setInterval(() => {
     if (state.offers.length > 0) renderOffers();
   }, 1000);
